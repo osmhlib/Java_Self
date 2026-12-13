@@ -2,10 +2,21 @@ package com.example.demo.service;
 
 import com.example.demo.client.CameraClient;
 import com.example.demo.dto.CameraInfoDto;
+import com.example.demo.dto.CameraItemDto;
+import com.example.demo.dto.CameraListDto;
 import com.example.demo.dto.SnapshotDto;
+import com.example.demo.entity.CameraEntity;
+import com.example.demo.repository.CameraRepository;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
 
 @Slf4j
 @Service
@@ -13,6 +24,7 @@ import org.springframework.stereotype.Service;
 public class CameraService {
 
     private final CameraClient cameraClient;
+    private final CameraRepository cameraRepository;
 
     public CameraInfoDto getCameraInfo() {
         log.info("Getting camera info");
@@ -32,5 +44,80 @@ public class CameraService {
         log.info("Snapshot received");
 
         return response;
+    }
+
+    // Імпорт камер із зовнішнього API
+
+    @Transactional
+    public List<CameraEntity> importCameras() {
+        CameraListDto response = cameraClient.getCameras();
+
+        if (response == null || response.cameras() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Invalid camera list response"
+            );
+        }
+
+        List<CameraEntity> entities = response.cameras()
+                .stream()
+                .map(this::toEntity)
+                .toList();
+
+        log.info("Importing {} cameras", entities.size());
+
+        return cameraRepository.saveAll(entities);
+    }
+
+    // Перетворення DTO на Entity
+
+    private CameraEntity toEntity(CameraItemDto dto) {
+        if (dto == null || dto.id() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Camera ID is missing"
+            );
+        }
+
+        CameraEntity entity = new CameraEntity();
+
+        entity.setId(dto.id());
+        entity.setName(dto.name());
+        entity.setDeviceType(dto.deviceType());
+        entity.setStatus(dto.status());
+
+        if (dto.location() != null) {
+            entity.setRoom(dto.location().room());
+            entity.setFloor(dto.location().floor());
+        }
+
+        return entity;
+    }
+
+    // Отримання всіх збережених камер
+
+    @Transactional(readOnly = true)
+    public List<CameraEntity> getSavedCameras() {
+        return cameraRepository.findAll();
+    }
+
+    // Пошук камери за ID
+
+    @Transactional(readOnly = true)
+    public CameraEntity getSavedCamera(Long id) {
+        return cameraRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Camera not found"
+                ));
+    }
+
+    // Видалення камери
+
+    @Transactional
+    public void deleteSavedCamera(Long id) {
+        cameraRepository.deleteById(id);
+
+        log.info("Deleted camera {}", id);
     }
 }

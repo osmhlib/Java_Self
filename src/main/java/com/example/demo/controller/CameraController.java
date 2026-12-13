@@ -2,16 +2,18 @@ package com.example.demo.controller;
 
 import com.example.demo.dto.CameraInfoDto;
 import com.example.demo.dto.SnapshotDto;
+import com.example.demo.entity.CameraEntity;
 import com.example.demo.service.CameraService;
+
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
 import java.util.Base64;
+import java.util.List;
 
 @Tag(name = "Camera")
 @RestController
@@ -31,7 +33,6 @@ public class CameraController {
             produces = MediaType.IMAGE_JPEG_VALUE
     )
     public ResponseEntity<byte[]> captureSnapshot() {
-
         SnapshotDto snapshot = cameraService.captureSnapshot();
 
         byte[] image = Base64.getDecoder().decode(snapshot.image());
@@ -39,5 +40,37 @@ public class CameraController {
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
                 .body(image);
+    }
+
+    // Імпорт камер
+
+    @PostMapping("/import")
+    public List<CameraEntity> importCameras() {
+        return cameraService.importCameras();
+    }
+
+    // Отримання всіх збережених камер
+
+    @GetMapping("/saved")
+    public List<CameraEntity> getSavedCameras() {
+        return cameraService.getSavedCameras();
+    }
+
+    // Отримання камери за ID
+
+    @GetMapping("/saved/{id}")
+    public CameraEntity getSavedCamera(@PathVariable Long id) {
+        return cameraService.getSavedCamera(id);
+    }
+
+    // Видалення камери
+
+    @DeleteMapping("/saved/{id}")
+    public ResponseEntity<Void> deleteSavedCamera(
+            @PathVariable Long id
+    ) {
+        cameraService.deleteSavedCamera(id);
+
+        return ResponseEntity.noContent().build();
     }
 }
